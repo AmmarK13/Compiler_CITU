@@ -9,6 +9,8 @@
 // Build: g++ -std=c++17 -o semantic semantic.cpp
 // Run:   ./semantic
 
+
+//STALE COMMENTS AND BAD SEMATNTIC CODE REWRITE FROM SCRATCH 
 #include <algorithm>
 #include <deque>
 #include <filesystem>

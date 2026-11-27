@@ -3,6 +3,12 @@
 // grammar, prints the grammar / FIRST / FOLLOW / parsing table / parsing trace,
 
 
+
+//TODO IMPLEMET PARSER FROM SCRATCH AGAIN , BAD CODING PRACTICES AND STUFF
+//MAKE MORE modular , clean and readable code , use LL1 parsing and citu_common.h functions
+//
+
+
 #include <deque>
 #include <filesystem>
 #include <fstream>
