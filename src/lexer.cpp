@@ -216,12 +216,74 @@ void Lexer::scanSymbol() {
     }
 }
 
+bool Lexer :: tokenize(const string& source)
+{
+    resetErrors();
+    src_=source;
+    pos_=0;
+    line_=1;
+    tokens_.clear();
+    
+    while(!atEnd())
+    {
+        skipWhitespaceAndComments();
+        if(atEnd())
+        {
+            break;
+        }
+        char c=peek();
+        if (isLetter(c))
+        {
+            scanWord();
+        }
+        else if(isDigit(c))
+        {
+            scanNumber();
+        }
+        else if(c=='"')
+        {
+            scanString();
+        }
+        else if(c == '\'')
+        {
+            scanChar();
+        }
+        else{
+            scanSymbol();
+        }
+    }
+    return !hasErrors();
+}
+bool Lexer::run(const string& inputFile, const string& outputFile) {
+    string source;
+    if (!FileIO::readFileToString(inputFile, source)) {
+        reportError(0, "could not open source file '" + inputFile + "'");
+        return failAndClean(outputFile);
+    }
 
+    if (!tokenize(source)) {
+        return failAndClean(outputFile);
+    }
+
+    if (!FileIO::writeTokens(outputFile, tokens_)) {
+        reportError(0, "could not write output file '" + outputFile + "'");
+        return failAndClean(outputFile);
+    }
+
+    cout << "Tokens written to " << outputFile << "\n";
+    return true;
+}
 }
 
+int main(int argc, char* argv[]) {
+    if (argc < 2) {
+        cout << "Usage: " << argv[0] << " <file.citu> [output_tokens.txt]\n";
+        return 1;
+    }
 
-int main(){
-    
-    return 0;
+    string inputPath = argv[1];
+    string outputPath = (argc >= 3) ? argv[2] : "output/tokens.txt";
 
+    citu::Lexer lexer;
+    return lexer.run(inputPath, outputPath) ? 0 : 1;
 }
