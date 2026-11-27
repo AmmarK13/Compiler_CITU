@@ -1,0 +1,16 @@
+shuru
+# Multiplication table using karo (for loop) with zaidakaro
+int n, result;
+likho("Enter a number:");
+padho(n);
+likho("Multiplication table:");
+karo (int i meidalo 1; jiswaqttaq i <= 10; zaidakaro) {
+result meidalo n * i;
+likho(result);
+}
+# Countdown from 5 to 1 using kamkaro
+likho("Countdown:");
+karo (int k meidalo 5; jiswaqttaq k >= 1; kamkaro) {
+likho(k);
+}
+khatam
