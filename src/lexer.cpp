@@ -47,9 +47,27 @@ private:
      }
 
     // --- 3. Lookup tables ---
-    static const unordered_map<string, string>& keywords();
-    static const unordered_map<string, string>& operators();
-    static const unordered_map<string, string>& delimiters();
+    inline static const unordered_map<string, string> KEYWORDS = {
+        {"shuru", "KEYWORD"}, {"khatam", "KEYWORD"},
+        {"int", "DATA_TYPE"}, {"float", "DATA_TYPE"}, {"bool", "DATA_TYPE"},
+        {"char", "DATA_TYPE"}, {"string", "DATA_TYPE"},
+        {"banawat", "STRUCT"}, {"true", "BOOL_LITERAL"}, {"false", "BOOL_LITERAL"},
+        {"agar", "IF"}, {"warna", "ELSE"}, {"jabtak", "WHILE"},
+        {"karo", "FOR"}, {"jiswaqttaq", "FOR_COND"},
+        {"zaidakaro", "FOR_INC"}, {"kamkaro", "FOR_DEC"},
+        {"meidalo", "ASSIGN"}, {"likho", "OUTPUT"}, {"padho", "INPUT"},
+    };
+
+    inline static const unordered_map<string, string> OPERATORS = {
+        {"+", "PLUS"}, {"-", "MINUS"}, {"*", "MULTIPLY"}, {"/", "DIVIDE"}, {"%", "MODULUS"},
+        {"==", "EQUAL"}, {"!=", "NOT_EQUAL"}, {"<", "LESS_THAN"}, {">", "GREATER_THAN"},
+        {"<=", "LESS_EQUAL"}, {">=", "GREATER_EQUAL"}, {".", "DOT"},
+    };
+
+    inline static const unordered_map<string, string> DELIMITERS = {
+        {"(", "LEFT_PAREN"}, {")", "RIGHT_PAREN"}, {"{", "LEFT_BRACE"},
+        {"}", "RIGHT_BRACE"}, {",", "COMMA"}, {";", "SEMICOLON"},
+    };
 
     // --- 4. Scanners ---
     void skipWhitespaceAndComments();
@@ -59,7 +77,28 @@ private:
     void scanChar();
     void scanSymbol();
 };
+void Lexer :: skipWhitespaceAndComments(){
+    while(!atEnd())
+    {
+        if(isSpace(peek()))
+        {
+            advance();
+        }
+        if(peek()=='#')
+        {
+            while(!atEnd() && peek()!='\n')
+            {
+                advance();
+            }
+        }
+        else{
+            break;
+        }
+    }
 }
+
+}
+
 
 int main(){
     
