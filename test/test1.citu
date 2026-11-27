@@ -1,0 +1,42 @@
+shuru
+# Define a custom student struct using all five built-in data types
+banawat Student {
+string name;
+int age;
+float gpa;
+char grade;
+bool passed;
+}
+Student s;
+likho("Enter student name:");
+padho(s.name);
+likho("Enter student age:");
+padho(s.age);
+likho("Enter student GPA:");
+padho(s.gpa);
+# Evaluate grade and pass status
+agar (s.gpa >= 3.5) {
+s.grade meidalo 'A';
+s.passed meidalo true;
+}
+warna {
+agar (s.gpa >= 2.0) {
+s.grade meidalo 'B';
+s.passed meidalo true;
+}
+warna {
+s.grade meidalo 'F';
+s.passed meidalo false;
+}
+}
+likho("Student Name:");
+likho(s.name);
+likho("Grade:");
+likho(s.grade);
+agar (s.passed) {
+likho("Status: Passed");
+}
+warna {
+likho("Status: Failed");
+}
+khatam
