@@ -1,4 +1,0 @@
-NAME | DATA_TYPE | SCOPE | LINE_NUMBER
-num  | int       | global | 2
-fact | int       | global | 2
-i    | int       | global | 2
