@@ -97,6 +97,75 @@ void Lexer :: skipWhitespaceAndComments(){
     }
 }
 
+void Lexer :: scanWord()
+{
+    size_t start = pos_;
+    while(!atEnd() && isWordChar(peek()))
+    {
+        advance();
+    }
+    string lexeme= src_.substr(start,pos_-start);
+    auto it=KEYWORDS.find(lexeme);
+    if (it!=KEYWORDS.end())
+    {
+        addToken(it->second,lexeme,line_);
+    }
+    else{
+        addToken("IDENTIFIER",lexeme,line_);
+    }
+}
+
+void Lexer::scanNumber()
+{
+    size_t start = pos_;
+    int startline =line_;
+    while (!atEnd &&  isDigit(peek()))
+    {
+        advance();
+    }
+    bool isfloat=false;
+    if(peek()=='.' && isDigit(peek(1)))
+    {
+        isfloat=true;
+        advance();
+        while(!atEnd && isDigit(peek()))
+        {
+            advance;
+        }
+    }
+
+    if(isWordChar(peek()) || (isfloat && peek()=='.'))
+    {
+        if (isWordChar(peek()) || (isfloat && peek() == '.')) {
+        while (!atEnd() && (isWordChar(peek()) || peek() == '.')) 
+        {
+            advance();
+        }
+        reportError(start, "invalid numeric token '" + src_.substr(start, pos_ - start) + "'");
+        return;
+    }
+    }
+    addToken(isfloat? "FLOAT_LITERAL": "INT_LITERAL", src_.substr(start,pos_-start),startline);
+}
+
+void Lexer::scanString() {
+    size_t start = pos_;
+    int startLine = line_;
+    advance(); // opening '"'
+
+    while (!atEnd() && peek() != '"' && peek() != '\n') 
+    {
+        advance();
+    }
+
+    if (atEnd() || peek() != '"') {
+        reportError(startLine, "unterminated string literal");
+        return;
+    }
+    advance(); // closing '"'
+
+    addToken("STRING_LITERAL", src_.substr(start, pos_ - start), startLine);
+}
 }
 
 
