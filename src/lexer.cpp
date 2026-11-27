@@ -119,7 +119,7 @@ void Lexer::scanNumber()
 {
     size_t start = pos_;
     int startline =line_;
-    while (!atEnd &&  isDigit(peek()))
+    while (!atEnd() &&  isDigit(peek()))
     {
         advance();
     }
@@ -128,9 +128,9 @@ void Lexer::scanNumber()
     {
         isfloat=true;
         advance();
-        while(!atEnd && isDigit(peek()))
+        while(!atEnd() && isDigit(peek()))
         {
-            advance;
+            advance();
         }
     }
 
@@ -215,6 +215,8 @@ void Lexer::scanSymbol() {
         reportError(startLine, "invalid character '" + one + "'");
     }
 }
+
+
 }
 
 
