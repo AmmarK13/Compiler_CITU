@@ -1,0 +1,15 @@
+# Compiled executables
+*.exe
+*.out
+*.app
+
+# Compiled object files
+*.o
+*.obj
+
+# Common build directories
+build/
+bin/
+Debug/
+Release/
+output/
