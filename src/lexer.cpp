@@ -166,6 +166,55 @@ void Lexer::scanString() {
 
     addToken("STRING_LITERAL", src_.substr(start, pos_ - start), startLine);
 }
+void Lexer::scanChar() {
+    size_t start = pos_;
+    int startLine = line_;
+    advance(); // opening '\''
+
+    if (atEnd() || peek() == '\n') {
+        reportError(startLine, "unterminated character literal");
+        return;
+    }
+    if (peek() == '\'') {
+        advance();
+        reportError(startLine, "empty character literal ''");
+        return;
+    }
+
+    advance(); // single character
+    if (atEnd() || peek() != '\'') {
+        while (!atEnd() && peek() != '\'' && peek() != '\n') advance();
+        if (peek() == '\'') advance();
+        reportError(startLine, "invalid or unterminated character literal '" +
+                                   src_.substr(start, pos_ - start) + "'");
+        return;
+    }
+    advance(); // closing '\''
+
+    addToken("CHAR_LITERAL", src_.substr(start, pos_ - start), startLine);
+}
+
+void Lexer::scanSymbol() {
+    int startLine = line_;
+
+
+    string two = src_.substr(pos_, 2);
+    if (two.size() == 2 && OPERATORS.count(two)) {
+        pos_ += 2;
+        addToken(OPERATORS.at(two), two, startLine);
+        return;
+    }
+
+    string one(1, advance());
+    if (OPERATORS.count(one))    { addToken(OPERATORS.at(one), one, startLine); return; }
+    if (DELIMITERS.count(one)) { addToken(DELIMITERS.at(one), one, startLine); return; }
+
+    if (one == "=") {
+        reportError(startLine, "standalone '=' is not valid; use 'meidalo' for assignment");
+    } else {
+        reportError(startLine, "invalid character '" + one + "'");
+    }
+}
 }
 
 
