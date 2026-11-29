@@ -103,7 +103,12 @@ private:
     void addTableEntry(const string& nt, const string& terminal, const vector<string>& rhs);
 
     // --- Helpers ---
-    static bool isNonterminal(const string& sym) { return GRAMMAR.count(sym) != 0; }
+    static bool isNonterminal(const string& sym) {
+         return GRAMMAR.count(sym) != 0;
+         }
+    static bool isTerminal(const string& sym)    { 
+        return !isNonterminal(sym); 
+    }
     static bool addAll(set<string>& target, const set<string>& source);
     static string terminalOf(const Token& token);
     static string productionText(const string& lhs, const vector<string>& rhs);
@@ -114,3 +119,118 @@ private:
     set<string> firstOf(const vector<string>& seq, bool& canBeEmpty) const;
     string expectedFor(const string& nt) const;
 };
+LL1Parser::LL1Parser() : CompilerStage("Syntax") {
+    for (const string& nt : NONTERMINAL_ORDER) {
+        first_[nt];
+        follow_[nt];
+    }
+    computeFirstAndNullable();
+    computeFollow();
+    buildParsingTable();
+}
+void LL1Parser::computeFirstAndNullable() {
+    bool changed = true;
+
+    while (changed) {
+        changed = false;
+
+        for (const auto& [lhs, productions] : GRAMMAR) {
+            for (const auto& rhs : productions) {
+                bool canBeEmpty = true;
+
+                for (const string& symbol : rhs) {
+                    // Case 1: Symbol is a terminal
+                    if (isTerminal(symbol)) {
+                        if (first_[lhs].insert(symbol).second) { //inserts symbol in the first set of the non terminal
+                            changed = true;
+                        }
+                        canBeEmpty = false;
+                        break;
+                    }
+
+                    // Case 2: Symbol is a non-terminal
+                    for (const string& terminal : first_[symbol]) { //copy all the first of the non_terminal
+                        if (first_[lhs].insert(terminal).second) {
+                            changed = true;
+                        }
+                    }
+
+                    // If this non-terminal cannot be empty, stop
+                    if (nullable_.find(symbol) == nullable_.end()) {
+                        canBeEmpty = false;
+                        break;
+                    }
+                }
+
+                // Entire RHS can produce epsilon
+                if (canBeEmpty) {
+                    if (nullable_.insert(lhs).second) {
+                        changed = true;
+                    }
+                }
+            }
+        }
+    }
+}
+
+void LL1Parser::computeFollow() {
+
+    // Add $ to FOLLOW of the start symbol
+    follow_[START_SYMBOL].insert("$");
+
+    bool changed = true;
+
+    while (changed) {
+
+        changed = false;
+
+        // Go through every production A -> RHS
+        for (const auto& [lhs, alternatives] : GRAMMAR) {
+
+            for (const auto& rhs : alternatives) {
+
+                // Examine every position in RHS
+                for (size_t i = 0; i < rhs.size(); i++) {
+
+                    string B = rhs[i];
+
+                    // Skip if B is not a non-terminal
+                    if (!isNonterminal(B)) {
+                        continue;
+                    }
+
+                    // Get everything after B
+                    vector<string> suffix(
+                        rhs.begin() + i + 1,
+                        rhs.end()
+                    );
+
+                    bool suffixCanBeEmpty = false;
+
+                    // Add FIRST(suffix) to FOLLOW(B)
+                    set<string> suffixFirst = firstOf(suffix, suffixCanBeEmpty);
+
+                    for (const string& terminal : suffixFirst) {
+
+                        if (follow_[B].insert(terminal).second) {
+                            changed = true;
+                        }
+                    }
+
+                    // If suffix can be empty, add FOLLOW(A) to FOLLOW(B)
+                    if (suffixCanBeEmpty) {
+
+                        for (const string& terminal : follow_[lhs]) {
+
+                            if (follow_[B].insert(terminal).second) {
+                                changed = true;
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+}
