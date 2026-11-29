@@ -451,6 +451,70 @@ bool LL1Parser::run(const string& tokensPath, const string& treePath, bool verbo
     cout << "Accepted: valid Citu program. Parse tree written to " << treePath << "\n";
     return true;
 }
+// ---------- Debug Printers ----------
+
+void LL1Parser::printGrammarAndSets() const {
+    cout << "GRAMMAR\n";
+    int num = 1;
+    for (const string& nt : NONTERMINAL_ORDER) {
+        for (const vector<string>& rhs : GRAMMAR.at(nt)) {
+            cout << (num < 10 ? " " : "") << num << ". " << productionText(nt, rhs) << '\n';
+            ++num;
+        }
+    }
+
+    auto join = [](const set<string>& items, const string& extra = "") {
+        string out;
+        for (const string& t : items) out += (out.empty() ? "" : ", ") + t;
+        if (!extra.empty()) out += (out.empty() ? "" : ", ") + extra;
+        return out;
+    };
+
+    cout << "\nFIRST / FOLLOW\n";
+    for (const string& nt : NONTERMINAL_ORDER) {
+        cout << nt << "  FIRST = { " << join(first_.at(nt), nullable_.count(nt) ? "EPSILON" : "")
+             << " }  FOLLOW = { " << join(follow_.at(nt)) << " }\n";
+    }
+}
+
+void LL1Parser::printTable() const {
+    cout << "\nPARSING TABLE ([nonterminal, lookahead] -> production)\n";
+    for (const string& nt : NONTERMINAL_ORDER) {
+        for (const auto& [key, rhs] : parsingTable_) {
+            if (key.first == nt) {
+                cout << "[" << nt << ", " << key.second << "]  " << productionText(nt, rhs) << '\n';
+            }
+        }
+    }
+}
+
+void LL1Parser::printTrace() const {
+    cout << "\nPARSING TRACE (stack top is on the right)\n";
+    cout << "STEP | STACK | INPUT | ACTION\n";
+    for (size_t i = 0; i < trace_.size(); ++i) {
+        cout << i + 1 << " | " << trace_[i].stackContents << "| "
+             << trace_[i].remainingInput << "| " << trace_[i].action << '\n';
+    }
+}
 
 
+}
+
+
+int main(int argc, char* argv[]) {
+    string tokensPath = "output/tokens.txt";
+    string treePath   = "output/parse_tree.txt";
+    bool verbose      = false;
+
+    vector<string> positional;
+    for (int i = 1; i < argc; ++i) {
+        string arg = argv[i];
+        if (arg == "--verbose" || arg == "-v") verbose = true;
+        else positional.push_back(arg);
+    }
+    if (positional.size() >= 1) tokensPath = positional[0];
+    if (positional.size() >= 2) treePath   = positional[1];
+
+    citu::LL1Parser parser;
+    return parser.run(tokensPath, treePath, verbose) ? 0 : 1;
 }
