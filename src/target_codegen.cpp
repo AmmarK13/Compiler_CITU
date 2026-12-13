@@ -503,4 +503,14 @@ bool TargetCodeGenerator::run(const string& tacPath,
     return true;
 }
 
-} 
+} //namespace citu
+
+
+int main(int argc, char* argv[]) {
+    string tacPath   = (argc >= 2) ? argv[1] : "output/optimized.txt";
+    string tablePath = (argc >= 3) ? argv[2] : "output/symbol_table.txt";
+    string outPath   = (argc >= 4) ? argv[3] : "output/target.c";
+
+    citu::TargetCodeGenerator targetGen;
+    return targetGen.run(tacPath, tablePath, outPath) ? 0 : 1;
+}
