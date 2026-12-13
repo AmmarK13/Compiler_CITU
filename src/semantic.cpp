@@ -188,6 +188,60 @@ void SymbolTable::print() const {
              << " | " << e.line << "\n";
     }
 }
+class SemanticAnalyzer : public CompilerStage {
+public:
+    SemanticAnalyzer() : CompilerStage("Semantic") {}
+
+    bool analyze(const ParseNode* root);
+    bool run(const string& treePath  = "output/parse_tree.txt",
+             const string& tablePath = "output/symbol_table.txt");
+
+    const vector<SymbolEntry>& entries() const { return symTable_.entries(); }
+    void printSymbolTable() const { symTable_.print(); }
+
+private:
+    SymbolTable symTable_;
+    int karoCounter_  = 0;
+    int blockCounter_ = 0;
+
+    // --- Declaration & type-rule utilities ---
+    void declareVar(const string& name, const string& type, int line);
+
+    static bool isBuiltinType(const string& type);
+    static bool isNumeric(const string& type);
+    bool isValidType(const string& type) const;
+    static bool isAssignable(const string& targetType, const string& valueType);
+    static string resultType(const string& lhsType, const string& op, const string& rhsType);
+
+    // --- Statement & declaration analyzers ---
+    void analyzeNode(const ParseNode* node);
+    void analyzeBlock(const ParseNode* blockNode);
+    void analyzeStructDef(const ParseNode* node);
+    void analyzeBuiltinDecl(const ParseNode* node);
+    void analyzeIdStatement(const ParseNode* idNode, const ParseNode* tailNode);
+    void analyzeInput(const ParseNode* node);
+    void analyzeOutput(const ParseNode* node);
+    void analyzeIf(const ParseNode* node);
+    void analyzeWhile(const ParseNode* node);
+    void analyzeFor(const ParseNode* node);
+
+    // --- Expression, condition & variable type checkers ---
+    void checkCondition(const ParseNode* condNode);
+    void checkRelational(const string& lhsType, const string& op,
+                         const string& rhsType, int line);
+    string evaluateExpression(const ParseNode* exprNode);
+    string evaluateTerm(const ParseNode* termNode);
+    string evaluateFactor(const ParseNode* factorNode);
+    string resolveVariableNode(const ParseNode* varNode);
+    string resolveVariableChain(const Token& baseTok, const ParseNode* varTail);
+
+    // --- Parse-tree extraction helpers ---
+    static string extractDataType(const ParseNode* dataTypeNode);
+    static void collectIdentifiers(const ParseNode* idListNode, vector<Token>& out);
+    static void collectIdentifierTail(const ParseNode* tailNode, vector<Token>& out);
+    static int firstLeafLine(const ParseNode* node);
+};
+
 }
 
 int main()
