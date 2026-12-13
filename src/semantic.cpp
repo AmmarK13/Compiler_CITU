@@ -1,255 +1,196 @@
-// Citu semantic analyzer.
-// Reads output/parse_tree.txt (written by the parser) and output/tokens.txt
-// (for source line numbers), checks the meaning of the program, and writes the
-// symbol table to output/symbol_table.txt:
-//     NAME | DATA_TYPE | SCOPE | LINE_NUMBER
-// Checks performed:
-//   - use of undeclared variables
-//   - duplicate variable declarations
-// Build: g++ -std=c++17 -o semantic semantic.cpp
-// Run:   ./semantic
+#include "citu_common.h"
 
+namespace citu {
 
-//STALE COMMENTS AND BAD SEMATNTIC CODE REWRITE FROM SCRATCH 
-#include <algorithm>
-#include <deque>
-#include <filesystem>
-#include <fstream>
-#include <iomanip>
-#include <iostream>
-#include <map>
-#include <string>
-#include <vector>
+// ---------- Dedicated Symbol Table (Scoped Variables + Struct Definitions) ----------
 
-using namespace std;
-
-// ---------- Data structures (Data_Structures documentation, section 8.1) ----------
-
-struct Token {
-    string type;
-    string value;
-    int line;
-};
-
-struct Symbol {
-    string name;
-    string dataType;
-    string scope;
-    int line;  // declaration line
-};
-
-struct TreeNode {
-    string text;
-    vector<TreeNode*> children;
-    int line = 0;  // source line, set for leaves only
-};
-
-// ---------- Reading tokens.txt ----------
-// Each line is: TOKEN_TYPE | LEXEME | LINE_NUMBER (the lexeme may contain " | ").
-
-bool readTokens(const string& path, vector<Token>& tokens) {
-    ifstream in(path);
-    if (!in) {
-        cerr << "Could not open " << path << ". Run the lexer first.\n";
-        return false;
-    }
-    string text;
-    int lineNo = 0;
-    while (getline(in, text)) {
-        ++lineNo;
-        if (text.empty()) continue;
-        size_t first = text.find(" | "), last = text.rfind(" | ");
-        if (first == string::npos || first == last) {
-            cerr << path << ":" << lineNo << ": malformed token line\n";
-            return false;
-        }
-        try {
-            tokens.push_back({text.substr(0, first),
-                              text.substr(first + 3, last - first - 3),
-                              stoi(text.substr(last + 3))});
-        } catch (...) {
-            cerr << path << ":" << lineNo << ": invalid line number\n";
-            return false;
-        }
-    }
-    return true;
-}
-
-// ---------- Reading parse_tree.txt ----------
-// The root is the first line; every other line is indented by 4 spaces per
-// level below the root's children and starts with "|-- ".
-
-bool readParseTree(const string& path, deque<TreeNode>& pool, TreeNode*& root) {
-    ifstream in(path);
-    if (!in) {
-        cerr << "Could not open " << path << ". Run the parser first.\n";
-        return false;
-    }
-    string text;
-    int lineNo = 0;
-    vector<TreeNode*> lastAtDepth;  // lastAtDepth[d] = most recent node at depth d
-    root = nullptr;
-
-    while (getline(in, text)) {
-        ++lineNo;
-        if (text.empty()) continue;
-
-        if (!root) {
-            pool.push_back({text, {}, 0});
-            root = &pool.back();
-            continue;
-        }
-        size_t spaces = text.find_first_not_of(' ');
-        if (spaces == string::npos || spaces % 4 != 0 || text.compare(spaces, 4, "|-- ") != 0) {
-            cerr << path << ":" << lineNo << ": malformed parse tree line\n";
-            return false;
-        }
-        size_t depth = spaces / 4;
-        if (depth > lastAtDepth.size()) {
-            cerr << path << ":" << lineNo << ": bad indentation\n";
-            return false;
-        }
-        TreeNode* parent = depth == 0 ? root : lastAtDepth[depth - 1];
-        pool.push_back({text.substr(spaces + 4), {}, 0});
-        TreeNode* node = &pool.back();
-        parent->children.push_back(node);
-        lastAtDepth.resize(depth);
-        lastAtDepth.push_back(node);
-    }
-    if (!root) {
-        cerr << path << " is empty.\n";
-        return false;
-    }
-    return true;
-}
-
-// The leaves of the parse tree, read left to right, are exactly the tokens of
-// the program, so each leaf takes its line number from the matching token.
-bool assignLines(TreeNode* node, const vector<Token>& tokens, size_t& next) {
-    if (node->children.empty()) {
-        if (next >= tokens.size() || tokens[next].value != node->text) return false;
-        node->line = tokens[next++].line;
-        return true;
-    }
-    for (TreeNode* child : node->children)
-        if (!assignLines(child, tokens, next)) return false;
-    return true;
-}
-
-// ---------- Semantic analysis ----------
-
-class SemanticAnalyzer {
-    map<string, Symbol> symbolTable;
-    vector<string> declarationOrder;  // keeps declaration order for the output file
-    vector<string> errors;
-
-    void error(int line, const string& message) {
-        errors.push_back("Semantic error at line " + to_string(line) + ": " + message);
-    }
-
-    void declare(const string& name, int line) {
-        auto it = symbolTable.find(name);
-        if (it != symbolTable.end()) {
-            error(line, "duplicate declaration of '" + name + "' (first declared at line " +
-                        to_string(it->second.line) + ")");
-            return;
-        }
-        // Citu has a single global scope and a single data type, int.
-        symbolTable[name] = {name, "int", "global", line};
-        declarationOrder.push_back(name);
-    }
-
-    void use(const string& name, int line) {
-        if (!symbolTable.count(name)) error(line, "use of undeclared variable '" + name + "'");
-    }
-
+class SymbolTable {
 public:
-    // Walks the tree in source order, so a variable must be declared before it is used.
-    void analyze(const TreeNode* node) {
-        if (node->children.empty()) return;
+    void clear();
 
-        if (node->text == "DECLARATION") {
-            // DECLARATION: int, IDENTIFIER_LIST (names separated by ","), ;
-            for (const TreeNode* child : node->children) {
-                if (child->text != "IDENTIFIER_LIST") continue;
-                for (const TreeNode* name : child->children)
-                    if (name->text != ",") declare(name->text, name->line);
-            }
-            return;
-        }
-        if (node->text == "IDENTIFIER" && node->children.size() == 1) {
-            // An identifier used in padho, an assignment, a condition or an expression.
-            use(node->children[0]->text, node->children[0]->line);
-            return;
-        }
-        for (const TreeNode* child : node->children) analyze(child);
-    }
+    // Scope management
+    void enterScope(const string& scopeName);
+    void exitScope();
+    string currentScopeName() const;
 
-    bool ok() const { return errors.empty(); }
+    // Core symbol table operations: insert, search, update, remove
+    bool insert(const SymbolEntry& entry);
+    SymbolEntry* search(const string& name);
+    const SymbolEntry* search(const string& name) const;
+    const SymbolEntry* searchCurrentScope(const string& name) const;
+    bool update(const string& name, const SymbolEntry& updated);
+    bool remove(const string& name);
 
-    void printErrors() const {
-        for (const string& e : errors) cerr << e << "\n";
-    }
+    // Banawat struct & field operations
+    bool insertStruct(const string& structName, int line);
+    bool insertField(const string& structName, const string& fieldName,
+                     const string& fieldType, int offset, int line);
+    bool hasStruct(const string& structName) const;
+    int structDeclLine(const string& structName) const;
+    bool hasField(const string& structName, const string& fieldName) const;
+    string lookupFieldType(const string& structName, const string& fieldName) const;
 
-    bool writeSymbolTable(const string& path) const {
-        size_t nameWidth = 4;  // width of the header "NAME"
-        for (const string& name : declarationOrder) nameWidth = max(nameWidth, name.size());
+    // Ordered entries for symbol_table.txt serialization and display
+    const vector<SymbolEntry>& entries() const { return entries_; }
+    void print() const;
 
-        ofstream out(path);
-        if (!out) return false;
-        out << "NAME | DATA_TYPE | SCOPE | LINE_NUMBER\n";
-        for (const string& name : declarationOrder) {
-            const Symbol& s = symbolTable.at(name);
-            out << left << setw(nameWidth) << s.name << " | " << setw(9) << s.dataType << " | "
-                << s.scope << " | " << s.line << "\n";
-        }
-        return true;
-    }
+private:
+    struct ScopeFrame {
+        string name;                      // "global", "karo_N", or "block_N"
+        map<string, SymbolEntry> symbols; // variables declared in this scope
+    };
 
-    void printSymbolTable() const {
-        cout << "SYMBOL TABLE\n";
-        cout << "NAME | DATA_TYPE | SCOPE | LINE_NUMBER\n";
-        for (const string& name : declarationOrder) {
-            const Symbol& s = symbolTable.at(name);
-            cout << s.name << " | " << s.dataType << " | " << s.scope << " | " << s.line << "\n";
-        }
-    }
+    vector<ScopeFrame> scopeStack_;
+    map<string, map<string, string>> structFields_; // structName -> { fieldName -> fieldType }
+    map<string, int> structDeclLines_;              // structName -> declaration line
+    vector<SymbolEntry> entries_;                   // ordered rows for symbol_table.txt
 };
 
-int main() {
-    const string treePath = "output/parse_tree.txt";
-    const string tokensPath = "output/tokens.txt";
-    const string tablePath = "output/symbol_table.txt";
+void SymbolTable::clear() {
+    scopeStack_.clear();
+    structFields_.clear();
+    structDeclLines_.clear();
+    entries_.clear();
+}
 
-    deque<TreeNode> pool;
-    TreeNode* root = nullptr;
-    vector<Token> tokens;
-    if (!readParseTree(treePath, pool, root) || !readTokens(tokensPath, tokens)) return 1;
+void SymbolTable::enterScope(const string& scopeName) {
+    scopeStack_.push_back({scopeName, {}});
+}
 
-    size_t next = 0;
-    if (!assignLines(root, tokens, next) || next != tokens.size()) {
-        cerr << treePath << " does not match " << tokensPath
-             << ". Run the lexer and the parser again.\n";
-        return 1;
+void SymbolTable::exitScope() {
+    if (!scopeStack_.empty()) {
+        scopeStack_.pop_back();
     }
+}
 
-    SemanticAnalyzer analyzer;
-    analyzer.analyze(root);
+string SymbolTable::currentScopeName() const {
+    return scopeStack_.empty() ? "" : scopeStack_.back().name;
+}
 
-    filesystem::create_directories("output");
-    if (!analyzer.ok()) {
-        // Remove any older symbol table so later stages cannot read stale output.
-        filesystem::remove(tablePath);
-        analyzer.printErrors();
-        cerr << "Semantic analysis failed. " << tablePath << " was not generated.\n";
-        return 1;
+bool SymbolTable::insert(const SymbolEntry& entry) {
+    if (scopeStack_.empty()) return false;
+    ScopeFrame& current = scopeStack_.back();
+    if (current.symbols.count(entry.name) != 0) {
+        return false; // Duplicate in current scope
     }
+    current.symbols[entry.name] = entry;
+    entries_.push_back(entry);
+    return true;
+}
 
-    analyzer.printSymbolTable();
-    if (!analyzer.writeSymbolTable(tablePath)) {
-        cerr << "Could not open output file: " << tablePath << "\n";
-        return 1;
+SymbolEntry* SymbolTable::search(const string& name) {
+    for (auto it = scopeStack_.rbegin(); it != scopeStack_.rend(); ++it) {
+        auto found = it->symbols.find(name);
+        if (found != it->symbols.end()) {
+            return &found->second;
+        }
     }
-    cout << "\nSemantic analysis passed. Symbol table written to " << tablePath << "\n";
+    return nullptr;
+}
+
+const SymbolEntry* SymbolTable::search(const string& name) const {
+    for (auto it = scopeStack_.rbegin(); it != scopeStack_.rend(); ++it) {
+        auto found = it->symbols.find(name);
+        if (found != it->symbols.end()) {
+            return &found->second;
+        }
+    }
+    return nullptr;
+}
+
+const SymbolEntry* SymbolTable::searchCurrentScope(const string& name) const {
+    if (scopeStack_.empty()) return nullptr;
+    const auto& symbols = scopeStack_.back().symbols;
+    auto found = symbols.find(name);
+    return (found != symbols.end()) ? &found->second : nullptr;
+}
+
+bool SymbolTable::update(const string& name, const SymbolEntry& updated) {
+    for (auto it = scopeStack_.rbegin(); it != scopeStack_.rend(); ++it) {
+        auto found = it->symbols.find(name);
+        if (found != it->symbols.end()) {
+            string targetScope = it->name;
+            found->second = updated;
+            for (SymbolEntry& e : entries_) {
+                if (e.kind == "var" && e.name == name && e.scope == targetScope) {
+                    e = updated;
+                    break;
+                }
+            }
+            return true;
+        }
+    }
+    return false;
+}
+
+bool SymbolTable::remove(const string& name) {
+    if (scopeStack_.empty()) return false;
+    ScopeFrame& current = scopeStack_.back();
+    if (current.symbols.erase(name) == 0) {
+        return false;
+    }
+    for (auto it = entries_.begin(); it != entries_.end(); ++it) {
+        if (it->kind == "var" && it->name == name && it->scope == current.name) {
+            entries_.erase(it);
+            break;
+        }
+    }
+    return true;
+}
+
+bool SymbolTable::insertStruct(const string& structName, int line) {
+    if (structFields_.count(structName) != 0) return false;
+    structFields_[structName] = {};
+    structDeclLines_[structName] = line;
+    entries_.push_back({"struct", structName, "struct", "global", -1, line});
+    return true;
+}
+
+bool SymbolTable::insertField(const string& structName, const string& fieldName,
+                              const string& fieldType, int offset, int line) {
+    auto structIt = structFields_.find(structName);
+    if (structIt == structFields_.end()) return false;
+    if (structIt->second.count(fieldName) != 0) return false;
+
+    structIt->second[fieldName] = fieldType;
+    entries_.push_back({"field", fieldName, fieldType, structName, offset, line});
+    return true;
+}
+
+bool SymbolTable::hasStruct(const string& structName) const {
+    return structFields_.count(structName) != 0;
+}
+
+int SymbolTable::structDeclLine(const string& structName) const {
+    auto it = structDeclLines_.find(structName);
+    return (it != structDeclLines_.end()) ? it->second : 0;
+}
+
+bool SymbolTable::hasField(const string& structName, const string& fieldName) const {
+    auto structIt = structFields_.find(structName);
+    if (structIt == structFields_.end()) return false;
+    return structIt->second.count(fieldName) != 0;
+}
+
+string SymbolTable::lookupFieldType(const string& structName, const string& fieldName) const {
+    auto structIt = structFields_.find(structName);
+    if (structIt == structFields_.end()) return "";
+    auto fieldIt = structIt->second.find(fieldName);
+    return (fieldIt != structIt->second.end()) ? fieldIt->second : "";
+}
+
+void SymbolTable::print() const {
+    cout << "SYMBOL TABLE\n";
+    cout << "KIND | NAME | DATA_TYPE | SCOPE | OFFSET | LINE_NUMBER\n";
+    for (const SymbolEntry& e : entries_) {
+        cout << e.kind << " | " << e.name << " | " << e.dataType << " | "
+             << e.scope << " | " << (e.offset >= 0 ? to_string(e.offset) : "-")
+             << " | " << e.line << "\n";
+    }
+}
+}
+
+int main()
+{
     return 0;
 }
