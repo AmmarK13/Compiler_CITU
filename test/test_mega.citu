@@ -1,0 +1,140 @@
+shuru
+# Complete Citu v2.0 feature demonstration: structs, every primitive type,
+# nested loops, branches, arithmetic, I/O, and optimizer-friendly expressions.
+banawat Candidate {
+string name;
+int score;
+float ratio;
+char grade;
+bool active;
+}
+Candidate player;
+int limit, i, j, k, row_sum, grand_total, square_sum, digit_sum, digit, prime_flag;
+float weighted, bonus, final_ratio;
+char chosen_grade;
+bool is_complete, is_prime;
+string title;
+likho("=== Citu v2.0 Mega Test ===");
+likho("Enter name:");
+padho(player.name);
+likho("Enter score limit:");
+padho(limit);
+title meidalo "Optimization and Control-Flow Showcase";
+likho(title);
+player.score meidalo 0;
+player.ratio meidalo 1.25;
+player.grade meidalo 'A';
+player.active meidalo true;
+grand_total meidalo 0;
+square_sum meidalo 0;
+is_complete meidalo false;
+# Nested for-loops: calculate a bounded weighted matrix sum.
+karo (int i meidalo 1; jiswaqttaq i <= limit; zaidakaro) {
+row_sum meidalo 0;
+karo (int j meidalo 1; jiswaqttaq j <= i; zaidakaro) {
+k meidalo (i * i) + (j * j);
+row_sum meidalo row_sum + k;
+square_sum meidalo square_sum + (k * k);
+agar (k % 2 == 0) {
+player.score meidalo player.score + k / 2;
+}
+warna {
+agar (k % 3 == 0) {
+player.score meidalo player.score + k / 3;
+}
+warna {
+player.score meidalo player.score + 1;
+}
+}
+}
+grand_total meidalo grand_total + row_sum;
+likho("row sum:");
+likho(row_sum);
+}
+# Digit sum using a while-loop.
+likho("Enter an integer for digit analysis:");
+padho(k);
+digit_sum meidalo 0;
+jabtak (k > 0) {
+digit meidalo k % 10;
+digit_sum meidalo digit_sum + digit;
+k meidalo k / 10;
+}
+likho("Digit sum:");
+likho(digit_sum);
+agar (digit_sum % 2 == 0) {
+likho("The digit sum is even.");
+}
+warna {
+likho("The digit sum is odd.");
+}
+# Prime test using modulo arithmetic and nested control flow.
+likho("Enter a candidate integer:");
+padho(k);
+is_prime meidalo true;
+prime_flag meidalo 0;
+agar (k < 2) {
+is_prime meidalo false;
+}
+warna {
+karo (int i meidalo 2; jiswaqttaq i <= k / i; zaidakaro) {
+agar (k % i == 0) {
+is_prime meidalo false;
+prime_flag meidalo i;
+}
+}
+}
+agar (is_prime) {
+likho("The candidate is prime.");
+}
+warna {
+likho("The candidate is composite.");
+likho("First divisor:");
+likho(prime_flag);
+}
+# Float and parenthesized expression evaluation.
+weighted meidalo (player.ratio * 2.5) + ((grand_total / 10.0) * 1.75);
+bonus meidalo (square_sum % 97) * 0.01;
+final_ratio meidalo weighted + bonus;
+agar (final_ratio >= 10.0) {
+chosen_grade meidalo 'S';
+}
+warna {
+agar (final_ratio >= 7.5) {
+chosen_grade meidalo 'A';
+}
+warna {
+agar (final_ratio >= 5.0) {
+chosen_grade meidalo 'B';
+}
+warna {
+chosen_grade meidalo 'C';
+}
+}
+}
+player.grade meidalo chosen_grade;
+agar (grand_total > 0) {
+is_complete meidalo player.active;
+}
+likho("=== Final Results ===");
+likho("Player:");
+likho(player.name);
+likho("Score:");
+likho(player.score);
+likho("Grand total:");
+likho(grand_total);
+likho("Square sum:");
+likho(square_sum);
+likho("Final ratio:");
+likho(final_ratio);
+likho("Final grade:");
+likho(player.grade);
+likho("Active:");
+likho(player.active);
+likho("Complete:");
+likho(is_complete);
+likho("=== Countdown Optimizer Stress Test ===");
+karo (int i meidalo 5; jiswaqttaq i >= 1; kamkaro) {
+likho(i);
+}
+khatam
